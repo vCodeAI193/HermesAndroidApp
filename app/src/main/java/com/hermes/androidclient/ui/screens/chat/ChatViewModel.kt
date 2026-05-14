@@ -9,6 +9,7 @@ import com.hermes.androidclient.data.model.ModelInfo
 import com.hermes.androidclient.data.model.toApiMessage
 import com.hermes.androidclient.data.preferences.AppPreferences
 import com.hermes.androidclient.data.repository.HermesRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -23,6 +24,9 @@ data class ChatUiState(
     val selectedModel: String = "",
     val availableModels: List<ModelInfo> = emptyList(),
     val baseUrl: String = "",
+    val systemPrompt: String = "",
+    val temperature: Float = 0.7f,
+    val maxTokens: Int? = null,
     val errorMessage: String? = null
 )
 
@@ -33,6 +37,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState
+
+    private var streamingJob: Job? = null
 
     init {
         refreshSettings()
@@ -49,12 +55,33 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearChat() = _uiState.update { it.copy(messages = emptyList()) }
 
+    fun stopStreaming() {
+        streamingJob?.cancel()
+        _uiState.update { s ->
+            s.copy(
+                isStreaming = false,
+                messages = s.messages.map { if (it.isStreaming) it.copy(isStreaming = false) else it }
+            )
+        }
+    }
+
     fun refreshSettings() {
         viewModelScope.launch {
             val baseUrl = prefs.baseUrl.first()
             val apiKey = prefs.apiKey.first()
             val savedModel = prefs.selectedModel.first()
-            _uiState.update { it.copy(baseUrl = baseUrl, selectedModel = savedModel) }
+            val systemPrompt = prefs.systemPrompt.first()
+            val temperature = prefs.temperature.first()
+            val maxTokens = prefs.maxTokens.first()
+            _uiState.update {
+                it.copy(
+                    baseUrl = baseUrl,
+                    selectedModel = savedModel,
+                    systemPrompt = systemPrompt,
+                    temperature = temperature,
+                    maxTokens = maxTokens
+                )
+            }
             repository.getModels(baseUrl, apiKey).onSuccess { models ->
                 _uiState.update { state ->
                     val active = when {
@@ -85,7 +112,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
-        viewModelScope.launch {
+        streamingJob = viewModelScope.launch {
             val apiKey = prefs.apiKey.first()
             val currentState = _uiState.value
             val model = currentState.selectedModel.ifEmpty {
@@ -95,7 +122,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            val apiMessages = currentState.messages.map { it.toApiMessage() }
+            val sysMessages = if (currentState.systemPrompt.isNotBlank())
+                listOf(ChatMessage(role = MessageRole.SYSTEM, content = currentState.systemPrompt).toApiMessage())
+            else emptyList()
+            val apiMessages = sysMessages + currentState.messages.map { it.toApiMessage() }
 
             _uiState.update {
                 it.copy(
@@ -113,7 +143,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     baseUrl = currentState.baseUrl,
                     apiKey = apiKey,
                     model = model,
-                    messages = apiMessages
+                    messages = apiMessages,
+                    temperature = currentState.temperature,
+                    maxTokens = currentState.maxTokens
                 ).collect { token ->
                     _uiState.update { s ->
                         s.copy(messages = s.messages.map { msg ->

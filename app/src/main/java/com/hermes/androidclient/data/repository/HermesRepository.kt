@@ -15,10 +15,17 @@ class HermesRepository(private val api: HermesApiClient = HermesApiClient()) {
         baseUrl: String,
         apiKey: String,
         model: String,
-        messages: List<ApiMessage>
+        messages: List<ApiMessage>,
+        temperature: Float? = null,
+        maxTokens: Int? = null
     ): Flow<String> = api.streamChat(
         baseUrl = baseUrl,
         apiKey = apiKey,
-        request = ChatCompletionRequest(model = model, messages = messages)
+        request = ChatCompletionRequest(
+            model = model,
+            messages = messages,
+            temperature = temperature?.toDouble(),
+            maxTokens = maxTokens
+        )
     )
 }

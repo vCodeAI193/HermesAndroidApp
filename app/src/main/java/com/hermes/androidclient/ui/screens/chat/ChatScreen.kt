@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -68,6 +69,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hermes.androidclient.data.model.ChatMessage
 import com.hermes.androidclient.data.model.MessageRole
+import com.hermes.androidclient.ui.components.MarkdownText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -186,7 +188,8 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
                 text = uiState.inputText,
                 isStreaming = uiState.isStreaming,
                 onTextChange = viewModel::onInputChange,
-                onSend = viewModel::sendMessage
+                onSend = viewModel::sendMessage,
+                onStop = viewModel::stopStreaming
             )
         }
     }
@@ -217,10 +220,10 @@ private fun MessageBubble(message: ChatMessage) {
                 if (message.content.isEmpty() && message.isStreaming) {
                     StreamingCursor()
                 } else {
-                    Text(
+                    MarkdownText(
                         text = message.content,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (isUser) MaterialTheme.colorScheme.onPrimary
+                        textColor = if (isUser) MaterialTheme.colorScheme.onPrimary
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (message.isStreaming) StreamingCursor()
@@ -258,7 +261,8 @@ private fun MessageInput(
     text: String,
     isStreaming: Boolean,
     onTextChange: (String) -> Unit,
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    onStop: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -276,14 +280,21 @@ private fun MessageInput(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = ImeAction.Send
             ),
-            keyboardActions = KeyboardActions(onSend = { onSend() }),
+            keyboardActions = KeyboardActions(onSend = { if (!isStreaming) onSend() }),
             maxLines = 5,
             enabled = !isStreaming,
             shape = RoundedCornerShape(24.dp)
         )
-        IconButton(onClick = onSend, enabled = text.isNotBlank() && !isStreaming) {
+        IconButton(
+            onClick = if (isStreaming) onStop else onSend,
+            enabled = isStreaming || text.isNotBlank()
+        ) {
             if (isStreaming) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                Icon(
+                    Icons.Default.Stop,
+                    contentDescription = "Stoppen",
+                    tint = MaterialTheme.colorScheme.error
+                )
             } else {
                 Icon(
                     Icons.Default.Send,
