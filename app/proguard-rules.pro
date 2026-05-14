@@ -1,0 +1,1 @@
+-keep class com.hermes.androidclient.data.model.** { *; }
