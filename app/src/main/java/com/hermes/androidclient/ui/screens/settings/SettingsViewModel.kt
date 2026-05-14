@@ -17,6 +17,9 @@ data class SettingsUiState(
     val apiKey: String = "",
     val selectedModel: String = "",
     val availableModels: List<ModelInfo> = emptyList(),
+    val systemPrompt: String = "",
+    val temperature: Float = 0.7f,
+    val maxTokensText: String = "",
     val isLoadingModels: Boolean = false,
     val saveSuccess: Boolean = false,
     val errorMessage: String? = null
@@ -36,7 +39,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 it.copy(
                     baseUrl = prefs.baseUrl.first(),
                     apiKey = prefs.apiKey.first(),
-                    selectedModel = prefs.selectedModel.first()
+                    selectedModel = prefs.selectedModel.first(),
+                    systemPrompt = prefs.systemPrompt.first(),
+                    temperature = prefs.temperature.first(),
+                    maxTokensText = prefs.maxTokens.first()?.toString() ?: ""
                 )
             }
         }
@@ -45,6 +51,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun onBaseUrlChange(url: String) = _uiState.update { it.copy(baseUrl = url, saveSuccess = false) }
     fun onApiKeyChange(key: String) = _uiState.update { it.copy(apiKey = key, saveSuccess = false) }
     fun onModelSelected(model: String) = _uiState.update { it.copy(selectedModel = model, saveSuccess = false) }
+    fun onSystemPromptChange(text: String) = _uiState.update { it.copy(systemPrompt = text, saveSuccess = false) }
+    fun onTemperatureChange(value: Float) = _uiState.update { it.copy(temperature = value, saveSuccess = false) }
+    fun onMaxTokensChange(text: String) = _uiState.update { it.copy(maxTokensText = text, saveSuccess = false) }
 
     fun loadModels() {
         val state = _uiState.value
@@ -73,6 +82,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             prefs.setBaseUrl(state.baseUrl)
             prefs.setApiKey(state.apiKey)
             prefs.setSelectedModel(state.selectedModel)
+            prefs.setSystemPrompt(state.systemPrompt)
+            prefs.setTemperature(state.temperature)
+            prefs.setMaxTokens(state.maxTokensText.toIntOrNull())
             _uiState.update { it.copy(saveSuccess = true, errorMessage = null) }
         }
     }
